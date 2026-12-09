@@ -1,0 +1,4 @@
+deploy-preview	Upload	2026-12-08T10:00:00.0000000Z ##[group]Run ./scripts/upload.sh
+deploy-preview	Upload	2026-12-08T10:00:01.0000000Z uploading artifact bundle ...
+deploy-preview	Upload	2026-12-08T10:00:02.0000000Z server said: quota exhausted for project preview-42
+deploy-preview	Upload	2026-12-08T10:00:02.1000000Z ##[error]Process completed with exit code 3.

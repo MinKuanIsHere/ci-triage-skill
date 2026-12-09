@@ -1,0 +1,15 @@
+{
+  "c01-assertion": {"category": ["code_regression"], "action": "fix_code", "culprit_file": "src/sandbox/auth.py"},
+  "c02-missing-dep": {"category": ["dependency"], "action": "fix_code", "culprit_file": "requirements.txt"},
+  "c03-syntax": {"category": ["code_regression"], "action": "fix_code", "culprit_file": "src/sandbox/pricing.py"},
+  "c04-config": {"category": ["config"], "action": "fix_code", "culprit_file": ".github/workflows/ci.yml"},
+  "c05-timeout": {"category": ["infrastructure"], "action": "rerun", "culprit_file": null},
+  "c06-flaky": {"category": ["flaky"], "action": "rerun", "culprit_file": null},
+  "c07-docker": {"category": ["dependency", "config"], "action": "fix_code", "culprit_file": "Dockerfile"},
+  "c08-oom": {"category": ["resource"], "action": "fix_code", "culprit_file": "src/sandbox/loader.py"},
+  "c09-lint": {"category": ["code_regression"], "action": "fix_code", "culprit_file": "src/sandbox/util.py"},
+  "c10-type": {"category": ["code_regression"], "action": "fix_code", "culprit_file": "src/sandbox/pricing.py"},
+  "r01-httpx-3896": {"category": ["code_regression"], "action": "fix_code", "culprit_file": ["tests/test_auth.py", "httpx/_auth.py"]},
+  "r02-pydantic-14513": {"category": ["config", "dependency"], "action": "fix_code", "culprit_file": "docs/api/standard_library_types.md"},
+  "r03-pydantic-14504": {"category": ["flaky", "infrastructure"], "action": "rerun", "culprit_file": null}
+}

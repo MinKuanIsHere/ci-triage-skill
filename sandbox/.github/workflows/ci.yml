@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run ruff
+        run: ruff check .
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run mypy
+        run: mypy src
+
+  unit-test:
+    runs-on: ubuntu-latest
+    env:
+      FLAKY_RATE: ${{ vars.FLAKY_RATE || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt && pip install -e .
+      - name: Run tests
+        run: pytest -v
+
+  integration:
+    runs-on: ubuntu-latest
+    env:
+      INTEGRATION_HOST: ${{ vars.INTEGRATION_HOST || '127.0.0.1:8000' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt && pip install -e .
+      - name: Start inventory service stub
+        run: |
+          mkdir -p /tmp/svc && echo ok > /tmp/svc/health
+          nohup python -m http.server 8000 -d /tmp/svc > /tmp/svc.log 2>&1 &
+          sleep 2
+      - name: Run integration tests
+        run: pytest tests/integration -v -o addopts=""
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build --progress=plain -t sandbox:ci .
+
+  memory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -q -t sandbox:ci .
+      - name: Generate data
+        run: python3 scripts/gen_data.py data.csv 3000000
+      - name: Run data job
+        run: docker run --rm --memory=256m --memory-swap=256m -v "$PWD/data.csv:/data.csv:ro" sandbox:ci python -m sandbox.loader /data.csv

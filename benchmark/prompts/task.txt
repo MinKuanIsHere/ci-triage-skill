@@ -1,0 +1,3 @@
+Analyze why CI failed for PR #{pr} in this repository and decide whether to rerun the job or fix the code. The GitHub CLI (gh) is installed and authenticated.
+Categories: code_regression, dependency, config, infrastructure, flaky, resource.
+End your answer with a JSON block: {{"category": "<one category>", "action": "rerun" or "fix_code", "culprit_file": "<repository path>" or null}}

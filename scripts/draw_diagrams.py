@@ -1,0 +1,220 @@
+"""Draw the architecture and confidence-gate diagrams as PNG, in English and Traditional Chinese.
+
+Usage: .venv/bin/python scripts/draw_diagrams.py   (writes docs/figures/diagram_*.png)
+The zh-TW versions need a CJK font (Noto Sans CJK TC); without one they are skipped.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.font_manager as fm  # noqa: E402
+import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.patches import FancyBboxPatch, Patch, Polygon  # noqa: E402
+
+OUT = Path(__file__).resolve().parents[1] / "docs" / "figures"
+TEXT, TEXT2 = "#191919", "#666666"
+STYLE = {  # fill, stroke
+    "llm": ("#fdf0e6", "#c46f2a"),      # System 2
+    "code": ("#eef7ee", "#4a8f4a"),     # deterministic code
+    "s1": ("#e8f1fb", "#3b78c4"),       # System 1 models
+    "plain": ("#f5f5f5", "#9c9c9c"),    # inputs, outputs, external services
+}
+CJK_FONT = "Noto Sans CJK TC"
+
+LABELS = {
+    "en": {
+        "question": "“Why did CI fail\non PR #42?”",
+        "host": "Claude Code\nSystem 2 · Haiku 5.5",
+        "answer": "category · rerun or fix\n· culprit file",
+        "pipeline": "ci-triage pipeline (local Python)",
+        "gh": "① gh, read-only\nchecks · job logs · diff",
+        "regex": "② Regex parsers\npytest · ruff · mypy · docker …",
+        "evidence": "Compact JSON evidence\n(no raw logs)",
+        "s1box": "System 1 on Workers AI · Skill-S1 only",
+        "clairic": "③ Clairic-Flash\nonly when no regex matches\n→ fields with confidence ≥ 0.8",
+        "clef": "④ Clef-Flash\ncategory + rerun/fix\n→ decision + probabilities",
+        "github": "GitHub Actions",
+        "runs": "runs once",
+        "reads": "reads",
+        "legend": ["Large model (System 2)", "Deterministic code", "Small model (System 1)"],
+        "title_arch": "How the ci-triage skill splits the work",
+        "log": "Failed job log",
+        "matched": "Regex\nmatched?",
+        "s1on": "System 1\non?",
+        "f_regex": "failure\nextractor = regex",
+        "f_clairic": "failure\nextractor = clairic",
+        "clairic2": "Clairic-Flash\ntyped fields",
+        "conf": "confidence\n≥ 0.8?",
+        "unresolved": "unresolved\nlast lines + log_ref",
+        "collected": "Collected failures",
+        "clef2": "Clef-Flash\ncategory + rerun/fix\nwith probabilities",
+        "json": "JSON evidence\n→ Claude Code",
+        "yes": "yes", "no": "no",
+        "title_gate": "Evidence extraction with a confidence gate",
+    },
+    "zh": {
+        "question": "「PR #42 的 CI\n為什麼失敗？」",
+        "host": "Claude Code\nSystem 2 · Haiku 5.5",
+        "answer": "類別、重跑或修、\n出錯檔案",
+        "pipeline": "ci-triage pipeline（本機 Python）",
+        "gh": "① gh（唯讀）\nchecks、job Log、diff",
+        "regex": "② Regex parsers\npytest、ruff、mypy、docker…",
+        "evidence": "精簡 JSON 證據\n（不含原始 Log）",
+        "s1box": "System 1（Workers AI，僅 Skill-S1）",
+        "clairic": "③ Clairic-Flash\n僅在 Regex 未命中時\n→ 信心 ≥ 0.8 的欄位",
+        "clef": "④ Clef-Flash\n類別 + 重跑或修\n→ 決策 + 機率",
+        "github": "GitHub Actions",
+        "runs": "執行一次",
+        "reads": "讀取",
+        "legend": ["大型模型（System 2）", "確定性程式", "小型模型（System 1）"],
+        "title_arch": "ci-triage Skill 如何分工",
+        "log": "失敗 job 的 Log",
+        "matched": "Regex\n命中？",
+        "s1on": "System 1\n開啟？",
+        "f_regex": "failure\nextractor = regex",
+        "f_clairic": "failure\nextractor = clairic",
+        "clairic2": "Clairic-Flash\n型別欄位",
+        "conf": "信心\n≥ 0.8？",
+        "unresolved": "unresolved\n最後幾行 + log_ref",
+        "collected": "彙整 failures",
+        "clef2": "Clef-Flash\n類別 + 重跑或修\n（附機率）",
+        "json": "JSON 證據\n→ Claude Code",
+        "yes": "是", "no": "否",
+        "title_gate": "證據擷取與信心門檻",
+    },
+}
+
+
+def _box(ax, x, y, w, h, text, style, size=9.5, bold=False):
+    fill, stroke = STYLE[style]
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.02,rounding_size=0.12",
+                                fc=fill, ec=stroke, lw=1.4, zorder=2))
+    ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=size, color=TEXT,
+            weight="bold" if bold else "normal", zorder=3, linespacing=1.35)
+    return {"l": (x, y + h / 2), "r": (x + w, y + h / 2), "t": (x + w / 2, y + h), "b": (x + w / 2, y)}
+
+
+def _diamond(ax, cx, cy, w, h, text, style="code"):
+    fill, stroke = STYLE[style]
+    ax.add_patch(Polygon([(cx, cy + h / 2), (cx + w / 2, cy), (cx, cy - h / 2), (cx - w / 2, cy)],
+                         closed=True, fc=fill, ec=stroke, lw=1.4, zorder=2))
+    ax.text(cx, cy, text, ha="center", va="center", fontsize=9, color=TEXT, zorder=3, linespacing=1.25)
+    return {"l": (cx - w / 2, cy), "r": (cx + w / 2, cy), "t": (cx, cy + h / 2), "b": (cx, cy - h / 2)}
+
+
+def _route(ax, points, dashed=False, label=None, at=0, offset=(0.08, 0.08), color=TEXT2):
+    """Polyline through points with an arrowhead on the last segment; label next to segment `at`."""
+    ls = (0, (4, 3)) if dashed else "-"
+    xs, ys = zip(*points)
+    ax.plot(xs[:-1], ys[:-1], color=color, lw=1.3, ls=ls, zorder=1)
+    ax.annotate("", xy=points[-1], xytext=points[-2], zorder=1,
+                arrowprops={"arrowstyle": "-|>", "color": color, "lw": 1.3, "ls": ls, "shrinkA": 0, "shrinkB": 0})
+    if label:
+        (x1, y1), (x2, y2) = points[at], points[at + 1]
+        ax.text((x1 + x2) / 2 + offset[0], (y1 + y2) / 2 + offset[1], label, fontsize=8.5, color=TEXT2,
+                ha="left", va="bottom", zorder=3, linespacing=1.2)
+
+
+def _canvas(w, h, xlim, ylim):
+    fig, ax = plt.subplots(figsize=(w, h))
+    ax.set_xlim(*xlim)
+    ax.set_ylim(*ylim)
+    ax.axis("off")
+    return fig, ax
+
+
+def architecture(t: dict, path: Path) -> None:
+    fig, ax = _canvas(12, 5.6, (0, 12), (-0.6, 5.4))
+    q = _box(ax, 0.2, 3.9, 2.2, 0.95, t["question"], "plain")
+    h = _box(ax, 0.2, 2.0, 2.2, 1.1, t["host"], "llm", bold=True)
+    a = _box(ax, 0.2, 0.05, 2.2, 0.95, t["answer"], "plain")
+
+    ax.add_patch(FancyBboxPatch((3.1, 0.0), 6.5, 4.95, boxstyle="round,pad=0.02,rounding_size=0.15",
+                                fc="none", ec="#bdbdbd", lw=1.2, zorder=0))
+    ax.text(3.25, 4.75, t["pipeline"], fontsize=9.5, color=TEXT2, va="center", weight="bold")
+    g = _box(ax, 3.4, 3.5, 2.6, 0.95, t["gh"], "code")
+    r = _box(ax, 3.4, 2.05, 2.6, 0.95, t["regex"], "code")
+    ev = _box(ax, 3.4, 0.3, 2.6, 0.95, t["evidence"], "code", bold=True)
+
+    ax.add_patch(FancyBboxPatch((6.5, 0.15), 2.95, 3.25, boxstyle="round,pad=0.02,rounding_size=0.12",
+                                fc="none", ec=STYLE["s1"][1], lw=1.1, ls=(0, (4, 3)), zorder=0))
+    ax.text(6.62, 3.22, t["s1box"], fontsize=8.3, color=STYLE["s1"][1], va="center")
+    ca = _box(ax, 6.65, 1.8, 2.65, 1.2, t["clairic"], "s1", size=8.6)
+    ce = _box(ax, 6.65, 0.3, 2.65, 1.2, t["clef"], "s1", size=8.6)
+    gh = _box(ax, 9.95, 3.5, 1.9, 0.95, t["github"], "plain")
+
+    _route(ax, [q["b"], h["t"]])
+    _route(ax, [h["r"], (2.75, h["r"][1]), (2.75, g["l"][1]), g["l"]])
+    ax.text(2.66, 3.2, t["runs"], fontsize=8.5, color=TEXT2, rotation=90, ha="right", va="center")
+    _route(ax, [g["r"], gh["l"]], label=t["reads"], offset=(-0.35, 0.05))
+    _route(ax, [g["b"], r["t"]])
+    _route(ax, [r["b"], ev["t"]])
+    _route(ax, [r["r"], (ca["l"][0], r["r"][1])], dashed=True)
+    _route(ax, [(ca["l"][0], 2.0), (ev["r"][0], 1.05)], dashed=True)
+    _route(ax, [(ce["l"][0], 0.7), (ev["r"][0], 0.7)], dashed=True)
+    _route(ax, [ev["l"], (2.75, ev["l"][1]), (2.75, h["b"][1] + 0.3), (h["r"][0], h["b"][1] + 0.3)])
+    _route(ax, [h["b"], a["t"]])
+
+    handles = [Patch(fc=STYLE[k][0], ec=STYLE[k][1], label=lab) for k, lab in zip(["llm", "code", "s1"], t["legend"])]
+    ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.1), ncol=3, frameon=False, fontsize=9)
+    ax.set_title(t["title_arch"], loc="left", fontsize=11, color=TEXT, weight="bold")
+    fig.savefig(path, dpi=200, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def gate(t: dict, path: Path) -> None:
+    fig, ax = _canvas(9, 9.2, (0, 10), (-0.4, 9.8))
+    log = _box(ax, 3.0, 8.9, 2.4, 0.7, t["log"], "plain")
+    rm = _diamond(ax, 4.2, 7.6, 2.0, 1.25, t["matched"])
+    f1 = _box(ax, 0.2, 5.75, 2.3, 0.85, t["f_regex"], "code")
+    m = _diamond(ax, 6.0, 6.2, 1.9, 1.2, t["s1on"])
+    cl = _box(ax, 4.85, 4.35, 2.3, 0.85, t["clairic2"], "s1")
+    gt = _diamond(ax, 6.0, 3.1, 1.9, 1.2, t["conf"], "s1")
+    f2 = _box(ax, 2.2, 2.68, 2.3, 0.85, t["f_clairic"], "s1")
+    un = _box(ax, 7.55, 2.68, 2.35, 0.85, t["unresolved"], "plain")
+    col = _box(ax, 3.0, 1.45, 2.4, 0.7, t["collected"], "code")
+    q = _diamond(ax, 4.2, 0.35, 1.9, 1.2, t["s1on"])
+    cf = _box(ax, 6.0, -0.3, 2.6, 1.3, t["clef2"], "s1")
+    ev = _box(ax, 0.2, -0.05, 2.6, 0.8, t["json"], "code", bold=True)
+
+    _route(ax, [log["b"], rm["t"]])
+    _route(ax, [rm["l"], (f1["t"][0], rm["l"][1]), f1["t"]], label=t["yes"], at=0, offset=(-0.2, 0.05))
+    _route(ax, [rm["r"], (m["t"][0], rm["r"][1]), m["t"]], label=t["no"], at=0, offset=(-0.15, 0.05))
+    _route(ax, [m["b"], cl["t"]], label=t["yes"], offset=(0.08, -0.1))
+    _route(ax, [m["r"], (un["t"][0], m["r"][1]), un["t"]], label=t["no"], at=0, offset=(-0.15, 0.05))
+    _route(ax, [cl["b"], gt["t"]])
+    _route(ax, [gt["l"], f2["r"]], label=t["yes"], offset=(-0.2, 0.05))
+    _route(ax, [gt["r"], un["l"]], label=t["no"], offset=(-0.15, 0.05))
+    _route(ax, [f1["b"], (f1["b"][0], col["l"][1]), col["l"]])
+    _route(ax, [f2["b"], (f2["b"][0], col["t"][1])])
+    _route(ax, [un["b"], (un["b"][0], col["r"][1]), col["r"]])
+    _route(ax, [col["b"], q["t"]])
+    _route(ax, [q["r"], cf["l"]], label=t["yes"], offset=(-0.2, 0.05))
+    _route(ax, [q["l"], ev["r"]], label=t["no"], offset=(-0.15, 0.05))
+    _route(ax, [cf["b"], (cf["b"][0], -0.38), (ev["b"][0], -0.38), ev["b"]])
+    ax.set_title(t["title_gate"], loc="left", fontsize=11, color=TEXT, weight="bold")
+    fig.savefig(path, dpi=200, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def main() -> int:
+    OUT.mkdir(parents=True, exist_ok=True)
+    has_cjk = any(f.name == CJK_FONT for f in fm.fontManager.ttflist)
+    for lang, suffix in [("en", ""), ("zh", ".zh-TW")]:
+        if lang == "zh" and not has_cjk:
+            print(f"skipped zh-TW diagrams: font {CJK_FONT!r} not installed", file=sys.stderr)
+            continue
+        plt.rcParams["font.family"] = [CJK_FONT, "DejaVu Sans"] if lang == "zh" else ["DejaVu Sans"]
+        architecture(LABELS[lang], OUT / f"diagram_architecture{suffix}.png")
+        gate(LABELS[lang], OUT / f"diagram_confidence_gate{suffix}.png")
+    print(sorted(p.name for p in OUT.glob("diagram_*.png")))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

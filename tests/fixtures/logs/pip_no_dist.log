@@ -1,0 +1,6 @@
+docker-build	Build image	2026-12-08T10:00:00.0000000Z #8 [3/5] RUN pip install --no-cache-dir -r requirements.txt
+docker-build	Build image	2026-12-08T10:00:03.0000000Z #8 2.871 ERROR: Could not find a version that satisfies the requirement rich==99.0.0 (from versions: 0.1.0, 13.7.1, 13.9.4)
+docker-build	Build image	2026-12-08T10:00:03.1000000Z #8 2.872 ERROR: No matching distribution found for rich==99.0.0
+docker-build	Build image	2026-12-08T10:00:03.2000000Z #8 ERROR: process "/bin/sh -c pip install --no-cache-dir -r requirements.txt" did not complete successfully: exit code: 1
+docker-build	Build image	2026-12-08T10:00:03.3000000Z ERROR: failed to solve: process "/bin/sh -c pip install --no-cache-dir -r requirements.txt" did not complete successfully: exit code: 1
+docker-build	Build image	2026-12-08T10:00:03.4000000Z ##[error]Process completed with exit code 1.

@@ -1,0 +1,17 @@
+unit-test	Run tests	2026-12-08T10:00:00.0000000Z ##[group]Run pytest -v
+unit-test	Run tests	2026-12-08T10:00:01.0000000Z ============================= test session starts ==============================
+unit-test	Run tests	2026-12-08T10:00:01.1000000Z collected 38 items
+unit-test	Run tests	2026-12-08T10:00:02.0000000Z tests/test_auth.py::test_requires_token FAILED                           [ 50%]
+unit-test	Run tests	2026-12-08T10:00:02.1000000Z =================================== FAILURES ===================================
+unit-test	Run tests	2026-12-08T10:00:02.2000000Z ____________________________ test_requires_token _____________________________
+unit-test	Run tests	2026-12-08T10:00:02.3000000Z
+unit-test	Run tests	2026-12-08T10:00:02.4000000Z     def test_requires_token():
+unit-test	Run tests	2026-12-08T10:00:02.5000000Z         response = client.get("/private")
+unit-test	Run tests	2026-12-08T10:00:02.6000000Z >       assert response.status_code == 401
+unit-test	Run tests	2026-12-08T10:00:02.7000000Z E       assert 200 == 401
+unit-test	Run tests	2026-12-08T10:00:02.8000000Z
+unit-test	Run tests	2026-12-08T10:00:02.9000000Z tests/test_auth.py:42: AssertionError
+unit-test	Run tests	2026-12-08T10:00:03.0000000Z =========================== short test summary info ============================
+unit-test	Run tests	2026-12-08T10:00:03.1000000Z FAILED tests/test_auth.py::test_requires_token - assert 200 == 401
+unit-test	Run tests	2026-12-08T10:00:03.2000000Z ========================= 1 failed, 37 passed in 4.21s =========================
+unit-test	Run tests	2026-12-08T10:00:03.3000000Z ##[error]Process completed with exit code 1.

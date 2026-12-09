@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+.venv/
+.ci-triage/
+__pycache__/
+.pytest_cache/
+results/raw/workspaces/
+.superpowers/

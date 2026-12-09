@@ -1,0 +1,2 @@
+pytest
+matplotlib  # benchmark/figures.py only

@@ -1,0 +1,15 @@
+[
+  {"id": "c01-assertion", "repo": "MinKuanIsHere/ci-triage-sandbox", "pr": 1, "kind": "injected"},
+  {"id": "c02-missing-dep", "repo": "MinKuanIsHere/ci-triage-sandbox", "pr": 2, "kind": "injected"},
+  {"id": "c03-syntax", "repo": "MinKuanIsHere/ci-triage-sandbox", "pr": 3, "kind": "injected"},
+  {"id": "c04-config", "repo": "MinKuanIsHere/ci-triage-sandbox", "pr": 4, "kind": "injected"},
+  {"id": "c05-timeout", "repo": "MinKuanIsHere/ci-triage-sandbox", "pr": 9, "kind": "injected"},
+  {"id": "c06-flaky", "repo": "MinKuanIsHere/ci-triage-sandbox", "pr": 10, "kind": "injected"},
+  {"id": "c07-docker", "repo": "MinKuanIsHere/ci-triage-sandbox", "pr": 5, "kind": "injected"},
+  {"id": "c08-oom", "repo": "MinKuanIsHere/ci-triage-sandbox", "pr": 6, "kind": "injected"},
+  {"id": "c09-lint", "repo": "MinKuanIsHere/ci-triage-sandbox", "pr": 7, "kind": "injected"},
+  {"id": "c10-type", "repo": "MinKuanIsHere/ci-triage-sandbox", "pr": 8, "kind": "injected"},
+  {"id": "r01-httpx-3896", "repo": "encode/httpx", "pr": 3896, "kind": "real"},
+  {"id": "r02-pydantic-14513", "repo": "pydantic/pydantic", "pr": 14513, "kind": "real"},
+  {"id": "r03-pydantic-14504", "repo": "pydantic/pydantic", "pr": 14504, "kind": "real"}
+]

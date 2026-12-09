@@ -1,0 +1,4 @@
+typecheck	Run mypy	2026-12-08T10:00:00.0000000Z ##[group]Run mypy src
+typecheck	Run mypy	2026-12-08T10:00:05.0000000Z src/sandbox/pricing.py:21: error: Incompatible return value type (got "str", expected "float")  [return-value]
+typecheck	Run mypy	2026-12-08T10:00:05.1000000Z Found 1 error in 1 file (checked 6 source files)
+typecheck	Run mypy	2026-12-08T10:00:05.2000000Z ##[error]Process completed with exit code 1.

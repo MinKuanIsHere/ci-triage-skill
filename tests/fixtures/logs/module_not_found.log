@@ -1,0 +1,13 @@
+unit-test	Run tests	2026-12-08T10:00:00.0000000Z ##[group]Run pytest -v
+unit-test	Run tests	2026-12-08T10:00:01.0000000Z ==================================== ERRORS ====================================
+unit-test	Run tests	2026-12-08T10:00:01.1000000Z ____________________ ERROR collecting tests/test_config.py _____________________
+unit-test	Run tests	2026-12-08T10:00:01.2000000Z ImportError while importing test module '/home/runner/work/app/app/tests/test_config.py'.
+unit-test	Run tests	2026-12-08T10:00:01.3000000Z Traceback:
+unit-test	Run tests	2026-12-08T10:00:01.4000000Z tests/test_config.py:3: in <module>
+unit-test	Run tests	2026-12-08T10:00:01.5000000Z     from sandbox.settings import load
+unit-test	Run tests	2026-12-08T10:00:01.6000000Z src/sandbox/settings.py:1: in <module>
+unit-test	Run tests	2026-12-08T10:00:01.7000000Z     import yaml
+unit-test	Run tests	2026-12-08T10:00:01.8000000Z E   ModuleNotFoundError: No module named 'yaml'
+unit-test	Run tests	2026-12-08T10:00:01.9000000Z =========================== short test summary info ============================
+unit-test	Run tests	2026-12-08T10:00:02.0000000Z ERROR tests/test_config.py
+unit-test	Run tests	2026-12-08T10:00:02.1000000Z ##[error]Process completed with exit code 2.
