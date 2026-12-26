@@ -7,7 +7,7 @@
 
 本 repo 是一個分析 GitHub Actions 失敗原因的 Agent Skill。它先由確定性程式抓取並整理證據，並可選擇加入便宜的小型專用模型 [Clef](https://blog.cloudflare.com/clef-decision-models/) / [Clairic](https://blog.cloudflare.com/clairic-extraction-model/)（**System 1**）處理有界的選擇與擷取，大型模型（**System 2**）再根據這些結果推理。我們分別量測「只用確定性程式」與「再加上小模型」的 Skill，各自和不使用 Skill 的同一個 Agent 比較。
 
-> **適用範圍：** 結果來自一次 Benchmark（13 個案例、117 次執行，Claude Code 搭配 Claude Haiku 5.5），只說明在這個設定下觀察到什麼，不能推論到其他模型、Agent 或 CI 系統（見[限制](#限制)）。
+> **適用範圍：** 結果來自一個小型 Benchmark（13 個案例、分兩天完成的 117 次執行，Claude Code 搭配 Claude Haiku 5.5），只說明在這個設定下觀察到什麼，不能推論到其他模型、Agent 或 CI 系統（見[限制](#限制)）。
 
 📄 **完整技術報告：**[docs/report.zh-TW.md](docs/report.zh-TW.md)，包含方法、結果、討論與限制。
 
@@ -80,7 +80,7 @@ Cloudflare [主張依任務性質分工](https://ai.engineer/code/2026/talks/mic
 4. **Clef-Flash 有把握時的決策在這裡全部正確，這是有希望的訊號，但不是量測出的準確率。**
    - 信心 ≥ 0.9 的決策全部正確：類別 27/27、動作 30/30。
    - 這些只來自 9 個和 10 個不同的案例。Clef 在 3 次重複中答案都相同，所以這些執行並不是彼此獨立的。
-   - Haiku 常常推翻 Clef，其中包括一個 Clef 對、Haiku 錯的案例。
+   - 78 個判斷（39 次執行的類別與動作）中，Haiku 的最終答案有 12 個和 Clef 不同，全部集中在 3 個案例：c05（5 個）、r02（4 個）、r03（3 個）。依我們的標註，這 12 個中兩者各對 6 個：Clef 對的是 c05 全部 5 個與 r02 的 1 個類別，其餘是 Haiku 對。
 5. **成本降幅小於 Token 降幅。** 約 90% 的 input tokens 是便宜的 cache read，所以兩者都列出。
 
 **這個概念驗證支持什麼：**
@@ -90,8 +90,9 @@ Cloudflare [主張依任務性質分工](https://ai.engineer/code/2026/talks/mic
 
 ## 限制
 
-- **一個模型、一個 Agent、一次執行：**
-  - 全部是 Claude Code 搭配 Claude Haiku 5.5，而且是在同一次 Benchmark 中完成。
+- **一個模型、一個 Agent、一次 Benchmark：**
+  - 全部是 Claude Code 搭配 Claude Haiku 5.5。
+  - 12 個案例在 2026-12-08 執行；r03 第一次執行時碰到額度限制，三組都在 2026-12-09 重跑。因此每個案例的組間比較仍在同一批次內。
   - 更大的模型可能探索得更少或更多。
   - 絕對 Token 數在不同次執行之間會變動：一次前導執行的 Baseline 中位數是 152k 而不是 132k，但結論相同。
 - **Benchmark 規模小，且由作者自建：**

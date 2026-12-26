@@ -7,7 +7,7 @@
 
 This repository is an agent skill that explains why a GitHub Actions run failed. Deterministic code first fetches and organizes the evidence. Two cheap, small specialized models, [Clef](https://blog.cloudflare.com/clef-decision-models/) and [Clairic](https://blog.cloudflare.com/clairic-extraction-model/) (**System 1**), can optionally handle bounded choices and extraction. The large model (**System 2**) then reasons on the result. We measure the skill with deterministic code alone, and again with the small models added, each against the same agent without the skill.
 
-> **Scope.** The results come from one benchmark session: 13 cases, 117 runs, with Claude Haiku 5.5 in Claude Code. They show what happened in this setting. They are not a general claim about other models, agents, or CI systems (see [Limitations](#limitations)).
+> **Scope.** The results come from one small benchmark: 13 cases, 117 runs over two days, with Claude Haiku 5.5 in Claude Code. They show what happened in this setting. They are not a general claim about other models, agents, or CI systems (see [Limitations](#limitations)).
 
 📄 **Full technical report:** [docs/report.md](docs/report.md) covers the method, results, discussion, and limitations.
 
@@ -81,7 +81,7 @@ We compared three groups on the same 13 failures: 10 injected into a sandbox rep
 4. **Clef-Flash's confident decisions were all correct here: a promising signal, not a measured accuracy.**
    - Every decision at confidence ≥ 0.9 was correct: 27 of 27 categories and 30 of 30 actions.
    - These come from only 9 and 10 distinct cases. Clef gives the same answer on each of the 3 repetitions, so the runs are not independent.
-   - Haiku often overrode Clef, including on one case where Clef was right and Haiku was wrong.
+   - Haiku's final answer differed from Clef's in 12 of 78 judgments (category and action in 39 runs), all in 3 cases: c05 (5), r02 (4), and r03 (3). By our labels, each was right in 6 of the 12: Clef in all 5 on c05 and in 1 category on r02, Haiku in the rest.
 5. **Cost falls less than tokens.** About 90% of input tokens are cheap cache reads, so we report both.
 
 **What this proof of concept supports:**
@@ -90,8 +90,9 @@ We compared three groups on the same 13 failures: 10 injected into a sandbox rep
 
 ## Limitations
 
-- **One model, one agent, one session.**
-  - All runs used Claude Haiku 5.5 in Claude Code, in a single benchmark session.
+- **One model, one agent, one benchmark.**
+  - All runs used Claude Haiku 5.5 in Claude Code.
+  - 12 cases ran on 2026-12-08. One case (r03) was rerun for all three groups on 2026-12-09, after its first pass hit a rate limit. Each case therefore still compares groups from the same session.
   - Larger models may explore less or more.
   - Absolute token counts also vary between sessions. A pilot run had a Baseline median of 152k instead of 132k, with the same conclusions.
 - **A small benchmark built by the author.**

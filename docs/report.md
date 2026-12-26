@@ -20,9 +20,9 @@ Results:
 - **Cost.** Claude cost fell to **0.62–0.66** of Baseline, and turns fell from 7 to 5.
 - **Quality.** We saw no consistent loss in answer quality.
 - **Clef and Clairic.** Adding them gave **no further saving** (p = 0.27).
-- **Clef's own decisions.** Every decision it made at confidence ≥ 0.9 was correct: 27 of 27 categories and 30 of 30 actions. These come from only 9 and 10 distinct cases, repeated 3 times, so this is a promising signal rather than a measured accuracy. Haiku treated its output as advice and often overrode it.
+- **Clef's own decisions.** Every decision it made at confidence ≥ 0.9 was correct: 27 of 27 categories and 30 of 30 actions. These come from only 9 and 10 distinct cases, repeated 3 times, so this is a promising signal rather than a measured accuracy. Haiku treated its output as advice: its final answer differed from Clef's in 12 of 78 judgments, and each was right in 6 of those.
 
-In this setting (one model, one benchmark session, 13 cases) the results support the deterministic half of the concept. They do not show that the model half adds value. Clef's confident decisions look promising, but the current integration does not use them.
+In this setting (one model, one benchmark run over two days, 13 cases) the results support the deterministic half of the concept. They do not show that the model half adds value. Clef's confident decisions look promising, but the current integration does not use them.
 
 ## 1. Introduction
 
@@ -97,7 +97,7 @@ Labels (category, action, culprit file) were written before any run, and some ac
 - Each case runs 3 times per group, and the group order rotates each repetition.
 - Every run starts in a fresh clone in a temporary directory.
 - The pipeline was frozen before the runs. No labels or parsers changed after seeing results.
-- One case (r03) was rerun for all three groups. In the first pass, its Skill-S1 runs hit the Workers AI free-tier daily limit (HTTP 429). The replaced first-pass runs are not included in `results/`.
+- 12 cases ran on 2026-12-08. The other case (r03) was rerun for all three groups on 2026-12-09, because in the first pass its Skill-S1 runs hit the Workers AI free-tier daily limit (HTTP 429). Each case therefore still compares groups from the same session. The replaced first-pass runs are not included in `results/`.
 
 **Metrics.**
 - Claude input tokens (uncached + cache read + cache write).
@@ -140,6 +140,7 @@ Figure 1 summarizes the trade-off. The skill cuts the median run's input tokens 
 - **Every case cost less with the skill.** The closest case was c04 (workflow config), at a ratio of 0.97–0.98, where Baseline was already cheap.
 - **Savings grow with log length.** r02 dropped from 686k tokens over 20 turns to 342k (Regex) and 447k (S1).
 - **Cost falls less than tokens.** 86–90% of input tokens are cache reads, which are billed at a fraction of the price.
+- **About half of the Skill runs referred back to the log.** In 40 of the 78 Skill runs, at least one tool call referred to the cached job logs (`log_fallbacks` in `summary.csv`). This counts tool calls that name the cache path. It does not show how much was read or whether it was needed.
 
 ### 4.2 RQ2: Quality
 
@@ -168,7 +169,10 @@ Clef-Flash's **own** decisions tell a different story (Figure 5):
 - **Overall:** category was right in 36 of 39 runs, and action in 36 of 39.
 - **When confident:** every decision with p ≥ 0.9 was correct, 27 of 27 for category and 30 of 30 for action. Clef returns the same answer on each repetition of a case, so these come from only **9 and 10 distinct cases**. The runs are not independent, and the result should be read as a signal, not an accuracy estimate.
 - **Errors:** all came with low confidence. r02's action was `rerun` at p ≈ 0.71, and r03's category was `code_regression` at p = 0.48.
-- **Overrides:** Haiku often re-derived the answer and overrode Clef. On c05, Clef answered `infrastructure` / `rerun` correctly in all 3 runs, while Haiku answered `config`.
+- **Overrides:** Haiku's final answer differed from Clef's in 12 of 78 judgments (category and action in 39 runs), all in 3 cases. By our labels, Clef was right in 6 and Haiku in 6:
+  - **c05 (5):** Clef was right each time. It answered `infrastructure` / `rerun` in all 3 runs, while Haiku answered `config` in all 3 and `fix_code` in 2.
+  - **r02 (4):** Haiku was right on the action in all 3 runs (`fix_code`, against Clef's `rerun`). Clef was right on the category in the second run (`config`, against Haiku's `code_regression`).
+  - **r03 (3):** Haiku was right on the category in all 3 runs (`flaky`, against Clef's `code_regression`).
 - **Cost on r03:** this is the case where Clef was unsure and wrong. Skill-S1 used 375k tokens there, against 146k for Skill-Regex, which suggests the uncertain advice led Haiku to dig further.
 
 **Exploratory (post hoc, not pre-registered).** We re-scored the Skill-S1 runs, replacing Haiku's answer with Clef's whenever Clef's p ≥ 0.9:
@@ -179,7 +183,7 @@ This uses the same 9–10 cases that motivated the threshold, so it is optimisti
 
 ## 5. Discussion: What the Comparisons Can and Cannot Show
 
-**Is the comparison with Baseline appropriate?** Yes, for the practical question: *what does a user get by installing the skill?* Both arms share the model, tools, task prompt, turn limit, and isolation, and run interleaved in the same session. The Baseline is competent: all 39 Baseline runs found and used `gh run view --log-failed` on their own.
+**Is the comparison with Baseline appropriate?** Yes, for the practical question: *what does a user get by installing the skill?* Both arms share the model, tools, task prompt, turn limit, and isolation, and for each case they run interleaved in the same session (r03 was rerun a day later, for all groups together). The Baseline is competent: all 39 Baseline runs found and used `gh run view --log-failed` on their own.
 
 Two cautions apply.
 - **Instructions vs. code.** The Skill groups receive both *instructions* (a triage recipe in SKILL.md) and *code* (the pipeline). This benchmark cannot say how much of the saving the instructions alone would give. A "recipe-only" control would answer that.
@@ -188,7 +192,7 @@ Two cautions apply.
 **Is the Skill-Regex vs. Skill-S1 comparison reasonable?** It is a clean ablation, because the arms differ in one environment variable. However, it answers a narrow question: *does adding System 1 output to this evidence, as advice, help Haiku?* It is not a test of whether Clef and Clairic are good models. Four features limit it:
 1. **It bundles two components.** Clairic and Clef switch on together, so their effects cannot be separated.
 2. **Clef is advisory by design.** The comparison measures "advice that may be ignored", not delegation. Figure 5 shows this is where the value was lost.
-3. **Exposure is limited.** Clairic runs only when no regex matches, which is rare. In most cases the only difference is the decision block, and extra content can only add input unless it saves a turn.
+3. **Exposure is limited.** Clairic runs only for failed jobs where no regex matches. That happened in 4 of the 13 cases (c03, c04, r02, r03), in all 3 runs of each. In the other 9 cases the only difference in the evidence is Clef's decision block and the System 1 usage record, and extra content can only add input unless it saves a turn.
 4. **It has little power on quality.** Accuracy is near ceiling, two labels are debatable, and there are only 13 cases.
 
 The RQ3 conclusion is therefore "**no detectable additional saving in this integration**", not "System 1 models do not help".
@@ -199,7 +203,7 @@ The RQ3 conclusion is therefore "**no detectable additional saving in this integ
 
 ## 6. Limitations
 
-- **One host model, one session.** All runs use Claude Haiku 5.5 in Claude Code, in a single benchmark session. Larger models may explore more or less. Other agents (Codex and others) were not tested, although the skill format allows them.
+- **One host model, one benchmark.** All runs use Claude Haiku 5.5 in Claude Code, in one benchmark spread over two days (r03 was rerun on the second day, see §3). Larger models may explore more or less. Other agents (Codex and others) were not tested, although the skill format allows them.
 - **Narrow scope.** GitHub Actions only, with `gh` and Python required. The parsers target common Python and Docker tool output, and other ecosystems will mostly fall back to log tails.
 - **Small effective sample for Clef.** Clef is deterministic per input, so its 39 decisions come from 13 cases. The high-confidence result rests on 9–10 distinct cases.
 - **A small, author-built benchmark.** Of the 13 cases, 10 were injected by the author and 2 are simulated (timeout, flaky). The 3 real cases come from 2 repositories.
@@ -212,7 +216,7 @@ The RQ3 conclusion is therefore "**no detectable additional saving in this integ
 
 ## 7. Conclusion and Future Work
 
-Applying Cloudflare's System 1 / System 2 split to CI triage, this benchmark supports the deterministic half of the idea. As an agent skill, it cut Claude Code's input tokens to about 55% of Baseline per case and its cost to about 64%, in all 13 cases, with no consistent loss in answer quality. These results hold for one model, one session, and a small, author-built set of cases. Clef-Flash's confident decisions were correct on the 9–10 cases where it was confident, but as advisory output they saved nothing.
+Applying Cloudflare's System 1 / System 2 split to CI triage, this benchmark supports the deterministic half of the idea. As an agent skill, it cut Claude Code's input tokens to about 55% of Baseline per case and its cost to about 64%, in all 13 cases, with no consistent loss in answer quality. These results hold for one model, one benchmark, and a small, author-built set of cases. Clef-Flash's confident decisions were correct on the 9–10 cases where it was confident, but as advisory output they saved nothing.
 
 Future work, each item pre-registered and run with all groups in the same session:
 1. **Trust-Clef condition:** SKILL.md tells the host to adopt `decision` when p ≥ 0.9.
