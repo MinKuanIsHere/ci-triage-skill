@@ -22,7 +22,7 @@ Results:
 - **Clef and Clairic.** Adding them gave **no further saving** (p = 0.27).
 - **Clef's own decisions.** Every decision it made at confidence ≥ 0.9 was correct: 27 of 27 categories and 30 of 30 actions. These come from only 9 and 10 distinct cases, repeated 3 times, so this is a promising signal rather than a measured accuracy. Haiku treated its output as advice: its final answer differed from Clef's in 12 of 78 judgments, and each was right in 6 of those.
 
-In this setting (one model, one benchmark run over two days, 13 cases) the results support the deterministic half of the concept. They do not show that the model half adds value. Clef's confident decisions look promising, but the current integration does not use them.
+In this setting (one model, one benchmark run over two days, 13 cases) the results support the deterministic half of the concept. They do not show that the model half adds value. Clef's confident decisions look promising, but the current integration provides them only as advice, and direct adoption is untested.
 
 ## 1. Introduction
 
@@ -191,7 +191,7 @@ Two cautions apply.
 
 **Is the Skill-Regex vs. Skill-S1 comparison reasonable?** It is a clean ablation, because the arms differ in one environment variable. However, it answers a narrow question: *does adding System 1 output to this evidence, as advice, help Haiku?* It is not a test of whether Clef and Clairic are good models. Four features limit it:
 1. **It bundles two components.** Clairic and Clef switch on together, so their effects cannot be separated.
-2. **Clef is advisory by design.** The comparison measures "advice that may be ignored", not delegation. Figure 5 shows this is where the value was lost.
+2. **Clef is advisory by design.** The comparison measures "advice that may be ignored", not delegation. Haiku's final answer matched Clef's in 66 of 78 judgments and differed in 12 (§4.3), but a match does not show that Haiku followed the advice.
 3. **Exposure is limited.** Clairic runs only for failed jobs where no regex matches. That happened in 4 of the 13 cases (c03, c04, r02, r03), in all 3 runs of each. In the other 9 cases the only difference in the evidence is Clef's decision block and the System 1 usage record, and extra content can only add input unless it saves a turn.
 4. **It has little power on quality.** Accuracy is near ceiling, two labels are debatable, and there are only 13 cases.
 
@@ -199,7 +199,7 @@ The RQ3 conclusion is therefore "**no detectable additional saving in this integ
 
 **Does the proof of concept hold?**
 - **Deterministic half: supported in this setting.** Moving data collection and log parsing into code before the large model sees anything roughly halved its input in this benchmark.
-- **Model half: not shown.** Clef's confident decisions were correct on the few cases available, but the host does not use them, so they added no saving. Whether the host should trust them is untested and is the obvious next experiment.
+- **Model half: not shown.** Clef's confident decisions were correct on the few cases available, but we measured no additional saving when System 1 output was provided as advice. Whether it would help if the host adopted them directly is untested and is the obvious next experiment.
 
 ## 6. Limitations
 
@@ -216,7 +216,7 @@ The RQ3 conclusion is therefore "**no detectable additional saving in this integ
 
 ## 7. Conclusion and Future Work
 
-Applying Cloudflare's System 1 / System 2 split to CI triage, this benchmark supports the deterministic half of the idea. As an agent skill, it cut Claude Code's input tokens to about 55% of Baseline per case and its cost to about 64%, in all 13 cases, with no consistent loss in answer quality. These results hold for one model, one benchmark, and a small, author-built set of cases. Clef-Flash's confident decisions were correct on the 9–10 cases where it was confident, but as advisory output they saved nothing.
+Applying Cloudflare's System 1 / System 2 split to CI triage, this benchmark supports the deterministic half of the idea. As an agent skill, it cut Claude Code's input tokens to about 55% of Baseline per case and its cost to about 64%, in all 13 cases, with no consistent loss in answer quality. These results hold for one model, one benchmark, and a small, author-built set of cases. Clef-Flash's confident decisions were correct on the 9–10 cases where it was confident, but we measured no additional saving when System 1 output was provided as advice.
 
 Future work, each item pre-registered and run with all groups in the same session:
 1. **Trust-Clef condition:** SKILL.md tells the host to adopt `decision` when p ≥ 0.9.
@@ -266,7 +266,7 @@ Before any run, the design predicted the following:
 
 The design also stated two expectations:
 1. "Most savings come from the pipeline itself." **Supported.**
-2. "The main value of Clef / Clairic is quality." **Not observed** in this integration, although Clef's standalone accuracy (Figure 5) suggests the value exists if the host uses it.
+2. "The main value of Clef / Clairic is quality." **Not observed** in this integration. Clef's standalone results (Figure 5) are a promising signal, but whether quality would improve if the host adopted its answers directly is untested.
 
 ## Appendix C. Pilot Run
 

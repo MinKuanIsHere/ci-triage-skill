@@ -86,7 +86,7 @@ We compared three groups on the same 13 failures: 10 injected into a sandbox rep
 
 **What this proof of concept supports:**
 - **The deterministic half of Cloudflare's split** (code does the collection and parsing before the large model) **is supported in this setting.**
-- **The model half is not shown.** Clef's confident decisions look promising, but they saved nothing as advice. Whether the host should trust them is untested and is the next experiment.
+- **The model half is not shown.** Clef's confident decisions look promising, but we measured no additional saving when System 1 output was provided as advice. Whether it would help if the host adopted them directly is untested and is the next experiment.
 
 ## Limitations
 
