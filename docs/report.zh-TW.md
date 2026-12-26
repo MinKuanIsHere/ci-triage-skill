@@ -6,7 +6,7 @@
 
 ## 摘要
 
-GitHub Actions 失敗時，Coding Agent 通常會一步步調查；每一步都是新的一輪 LLM 呼叫，每一輪都要重讀越來越長的 Context。Cloudflare 提出一種分工：先由確定性程式與便宜的專用模型處理有界的工作（System 1：Clef-Flash 負責決策、Clairic-Flash 負責擷取），大型模型（System 2）只根據處理後的結果推理。
+GitHub Actions 失敗時，Coding Agent 通常會一步步調查；每一步都是新的一輪 LLM 呼叫，每一輪都要重讀越來越長的 Context。Cloudflare 提出一種分工：固定的流程由確定性程式執行。有界的決策與擷取交給便宜的專用模型，也就是 System 1（Clef-Flash 負責決策、Clairic-Flash 負責擷取）。大型模型（System 2）只根據處理後的結果推理。
 
 我們把這個概念做成 CI 失敗分析的 Agent Skill，並把它的兩個部分分開量測。三個組別：
 

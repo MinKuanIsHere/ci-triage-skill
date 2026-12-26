@@ -6,7 +6,7 @@
 
 ## Abstract
 
-When a GitHub Actions run fails, a coding agent usually investigates step by step, and every step is another LLM turn that re-reads a growing context. Cloudflare proposes a split. Deterministic code and cheap specialized models (System 1: Clef-Flash for decisions, Clairic-Flash for extraction) do the bounded work first. The large model (System 2) only reasons on the result.
+When a GitHub Actions run fails, a coding agent usually investigates step by step, and every step is another LLM turn that re-reads a growing context. Cloudflare proposes a split. Deterministic code runs the fixed workflow. Cheap specialized models, called System 1, handle bounded decisions and extraction (Clef-Flash for decisions, Clairic-Flash for extraction). The large model (System 2) only reasons on the result.
 
 We apply that idea to CI-failure triage as an agent skill and measure its two parts separately. The groups are:
 - **Baseline:** Claude Code without the skill.
