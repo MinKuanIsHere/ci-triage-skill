@@ -1,6 +1,7 @@
 """Draw the README and report diagrams as PNG, in English and Traditional Chinese.
 
   agent_vs_pipeline  step-by-step agent vs. evidence prepared by code (schematic, no measurements)
+  system1_vs_system2 what each system does, and how they hand over (design, no measurements)
   task_routing       which technology suits which kind of task
   architecture       how the skill splits the work
   confidence_gate    evidence extraction with a confidence gate
@@ -87,6 +88,19 @@ LABELS = {
             ("Open-ended,\nmulti-step reasoning", "Large LLM\ngenerative model",
              "root cause, and how it\nrelates to the PR's changes"),
         ],
+        "title_systems": "System 1 and System 2: different jobs, one relay",
+        "systems": ["System 1 · think fast\nsmall specialized models", "System 2 · think slow\nlarge language model"],
+        "sys_rows": [
+            ("Tasks", "Bounded: pick from options,\nextract typed fields", "Open-ended:\nmulti-step reasoning"),
+            ("Output", "Typed values, or a\nprobability per option", "Free-form text:\nexplanations and answers"),
+            ("Models", "Clef (decisions)\nClairic (extraction)", "Claude, GPT, Gemini\n(here: Claude Haiku 5.5)"),
+            ("In CI\ntriage", "Error fields when no regex\nmatches; suggest category, action",
+             "Weigh the evidence, find the\nroot cause, make the final call"),
+        ],
+        "title_relay": "How they hand over in this project",
+        "relay": ["System 1 (optional)\nClef / Clairic", "Deterministic code\nnot a model,\nbelongs to neither",
+                  "System 2\nreason and answer"],
+        "relay_log": "log and\ndiff parts", "relay_advice": "fields,\nadvice", "relay_json": "JSON\nevidence",
     },
     "zh": {
         "question": "「PR #42 的 CI\n為什麼失敗？」",
@@ -138,6 +152,17 @@ LABELS = {
             ("從多變的文字中\n擷取型別欄位", "Clairic\n小型擷取模型", "Regex 未命中時的\n錯誤欄位"),
             ("開放式、\n多步推理", "大型 LLM\n生成式模型", "根因，以及和\nPR 變更的關係"),
         ],
+        "title_systems": "System 1 與 System 2：分工不同，前後接力",
+        "systems": ["System 1 · 快想\n小型專用模型", "System 2 · 慢想\n大型語言模型"],
+        "sys_rows": [
+            ("處理的任務", "範圍明確：從選項中選擇、\n擷取型別欄位", "開放式：\n多步推理"),
+            ("輸出", "型別欄位的值，\n或各選項的機率", "自由文字：\n解釋與答案"),
+            ("代表模型", "Clef（決策）\nClairic（擷取）", "Claude、GPT、Gemini\n（本專案：Claude Haiku 5.5）"),
+            ("在 CI\n失敗分析中", "Regex 未命中時擷取錯誤欄位；\n建議類別與動作", "綜合證據、推理根因，\n做最後判斷"),
+        ],
+        "title_relay": "在本專案中如何接力",
+        "relay": ["System 1（可選）\nClef / Clairic", "確定性程式\n不是模型，不屬於兩者", "System 2\n推理並作答"],
+        "relay_log": "Log 與\ndiff 片段", "relay_advice": "欄位、\n建議", "relay_json": "JSON\n證據",
     },
 }
 
@@ -297,6 +322,40 @@ def agent_vs_pipeline(t: dict, path: Path) -> None:
     plt.close(fig)
 
 
+def system1_vs_system2(t: dict, path: Path) -> None:
+    fig, ax = _canvas(9.6, 7.0, (0, 9.6), (0, 7.0))
+    ax.text(0.1, 6.8, t["title_systems"], fontsize=11.5, color=TEXT, weight="bold", va="center")
+    xs, w, row_h = [1.5, 5.55], 3.85, 0.78
+    top = 5.55
+    for x, style, head, col in zip(xs, ["s1", "llm"], t["systems"], [1, 2]):
+        stroke = STYLE[style][1]
+        ax.add_patch(FancyBboxPatch((x, top - 4 * row_h), w, 4 * row_h + 0.9,
+                                    boxstyle="round,pad=0.02,rounding_size=0.12", fc="white", ec=stroke, lw=1.4,
+                                    zorder=0))
+        _box(ax, x, top + 0.1, w, 0.8, head, style, size=11, bold=True)
+        for i, row in enumerate(t["sys_rows"]):
+            y = top - (i + 0.5) * row_h
+            ax.text(x + w / 2, y, row[col], fontsize=10.5, color=TEXT, ha="center", va="center", linespacing=1.35)
+            if i:
+                ax.plot([x + 0.15, x + w - 0.15], [top - i * row_h] * 2, color="#d9d9d9", lw=1.0, zorder=1)
+    for i, row in enumerate(t["sys_rows"]):
+        ax.text(0.1, top - (i + 0.5) * row_h, row[0], fontsize=10.5, color=TEXT2, weight="bold", va="center",
+                linespacing=1.35)
+
+    ax.text(0.1, 1.85, t["title_relay"], fontsize=11.5, color=TEXT, weight="bold", va="center")
+    s1 = _box(ax, 0.1, 0.35, 2.3, 0.95, t["relay"][0], "s1", size=10.5)
+    code = _box(ax, 3.4, 0.35, 2.7, 0.95, t["relay"][1], "code", size=10.5)
+    s2 = _box(ax, 7.1, 0.35, 2.3, 0.95, t["relay"][2], "llm", size=10.5)
+    _route(ax, [(code["l"][0], 1.05), (s1["r"][0], 1.05)], dashed=True)
+    _route(ax, [(s1["r"][0], 0.6), (code["l"][0], 0.6)], dashed=True)
+    _route(ax, [code["r"], s2["l"]])
+    for x, y, key, va in [(2.9, 1.12, "relay_log", "bottom"), (2.9, 0.52, "relay_advice", "top"),
+                          (6.6, 0.9, "relay_json", "bottom")]:
+        ax.text(x, y, t[key], fontsize=9.5, color=TEXT2, ha="center", va=va, linespacing=1.2)
+    fig.savefig(path, dpi=200, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
 def task_routing(t: dict, path: Path) -> None:
     fig, ax = _canvas(9.6, 5.2, (0, 9.6), (0, 5.2))
     xs, w, h = [0.1, 3.5, 6.75], 2.65, 0.8
@@ -323,6 +382,7 @@ def main() -> int:
             continue
         plt.rcParams["font.family"] = [CJK_FONT, "DejaVu Sans"] if lang == "zh" else ["DejaVu Sans"]
         agent_vs_pipeline(LABELS[lang], OUT / f"diagram_agent_vs_pipeline{suffix}.png")
+        system1_vs_system2(LABELS[lang], OUT / f"diagram_system1_vs_system2{suffix}.png")
         task_routing(LABELS[lang], OUT / f"diagram_task_routing{suffix}.png")
         architecture(LABELS[lang], OUT / f"diagram_architecture{suffix}.png")
         gate(LABELS[lang], OUT / f"diagram_confidence_gate{suffix}.png")

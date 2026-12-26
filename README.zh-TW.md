@@ -5,7 +5,7 @@
 > **把 Cloudflare 的 System 1 / System 2 分工套用在 CI 失敗分析上，並實際量測的概念驗證。**
 > 能快想時快想，必要時才深思。
 
-本 repo 是一個分析 GitHub Actions 失敗原因的 Agent Skill。它先由確定性程式與便宜的專用模型 [Clef](https://blog.cloudflare.com/clef-decision-models/) / [Clairic](https://blog.cloudflare.com/clairic-extraction-model/)（**System 1**）處理有界的工作，大型模型（**System 2**）再根據處理後的結果推理。我們分別量測「只用確定性程式」與「再加上小模型」的 Skill，各自和不使用 Skill 的同一個 Agent 比較。
+本 repo 是一個分析 GitHub Actions 失敗原因的 Agent Skill。它先由確定性程式抓取並整理證據，並可選擇加入便宜的小型專用模型 [Clef](https://blog.cloudflare.com/clef-decision-models/) / [Clairic](https://blog.cloudflare.com/clairic-extraction-model/)（**System 1**）處理有界的選擇與擷取，大型模型（**System 2**）再根據這些結果推理。我們分別量測「只用確定性程式」與「再加上小模型」的 Skill，各自和不使用 Skill 的同一個 Agent 比較。
 
 > **適用範圍：** 結果來自一次 Benchmark（13 個案例、117 次執行，Claude Code 搭配 Claude Haiku 5.5），只說明在這個設定下觀察到什麼，不能推論到其他模型、Agent 或 CI 系統（見[限制](#限制)）。
 
@@ -17,7 +17,13 @@ CI 失敗分析包含幾種性質不同的工作：找出 PR 編號、抓 Log、
 
 ![示意圖：傳統 Agent 每一步都呼叫大型模型，Context 逐輪變長；本專案先由程式整理成精簡 JSON 證據，再由大型模型推理，仍可能需要多輪](docs/figures/diagram_agent_vs_pipeline.zh-TW.png)
 
-Cloudflare [主張依任務性質分工](https://ai.engineer/code/2026/talks/michelle-chen)。這引出一個問題：**哪些工作真的需要 LLM，哪些只需要小模型，哪些其實只需要程式？**
+Cloudflare [主張依任務性質分工](https://ai.engineer/code/2026/talks/michelle-chen)，並引用 Daniel Kahneman《快思慢想》的說法，[把模型分成兩類](https://blog.cloudflare.com/clairic-extraction-model/)：**System 1** 快速處理範圍明確的工作，**System 2** 負責需要深思的推理。這是工程上的類比，不代表模型像人一樣思考。上圖的確定性程式不是模型，不屬於任何一類。
+
+![System 1 與 System 2 對照：System 1（Clef、Clairic）處理選擇與欄位擷取，輸出型別欄位或選項機率；System 2（大型語言模型）處理開放式推理，輸出自由文字。在本專案中，確定性程式把 Log 與 diff 的片段交給 System 1，再把它的欄位與建議整理進 JSON 證據，交給 System 2 做最後判斷](docs/figures/diagram_system1_vs_system2.zh-TW.png)
+
+這是設計上的分工，不是效能保證：在本實驗中，加入 System 1 模型沒有帶來額外節省（見[關鍵發現](#關鍵發現)第 3 點）。
+
+這套分工引出一個問題：**哪些工作真的需要 LLM，哪些只需要小模型，哪些其實只需要程式？**
 
 我研究這個架構時，看到的整套流程效能數據都由 Cloudflare 自行公布，技術比較也多停留在原理層面。因此我選了 CI 失敗分析，在同一組案例上比較三種做法：Agent 自行調查、只加上確定性程式，以及再加上 Clef / Clairic。
 

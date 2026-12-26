@@ -5,7 +5,7 @@
 > **A proof of concept of Cloudflare's System 1 / System 2 split, applied to CI-failure triage and measured.**
 > Think fast when possible, reason deeply when necessary.
 
-This repository is an agent skill that explains why a GitHub Actions run failed. Deterministic code and two cheap specialized models, [Clef](https://blog.cloudflare.com/clef-decision-models/) and [Clairic](https://blog.cloudflare.com/clairic-extraction-model/) (**System 1**), handle the bounded work first. The large model (**System 2**) then reasons on the result. We measure the skill with deterministic code alone, and again with the small models added, each against the same agent without the skill.
+This repository is an agent skill that explains why a GitHub Actions run failed. Deterministic code first fetches and organizes the evidence. Two cheap, small specialized models, [Clef](https://blog.cloudflare.com/clef-decision-models/) and [Clairic](https://blog.cloudflare.com/clairic-extraction-model/) (**System 1**), can optionally handle bounded choices and extraction. The large model (**System 2**) then reasons on the result. We measure the skill with deterministic code alone, and again with the small models added, each against the same agent without the skill.
 
 > **Scope.** The results come from one benchmark session: 13 cases, 117 runs, with Claude Haiku 5.5 in Claude Code. They show what happened in this setting. They are not a general claim about other models, agents, or CI systems (see [Limitations](#limitations)).
 
@@ -17,7 +17,13 @@ CI triage mixes several kinds of work: finding the PR number, fetching logs, ext
 
 ![Schematic: a typical agent calls the large model at every step and its context keeps growing; in this project, code first prepares compact JSON evidence and the large model then reasons on it, possibly over several turns](docs/figures/diagram_agent_vs_pipeline.png)
 
-Cloudflare [argues for dividing the work by the nature of each task](https://ai.engineer/code/2026/talks/michelle-chen). That raises a question: **which steps really need an LLM, which need only a small model, and which need only code?**
+Cloudflare [argues for dividing the work by the nature of each task](https://ai.engineer/code/2026/talks/michelle-chen). Citing Daniel Kahneman's *Thinking, Fast and Slow*, it [sorts models into two kinds](https://blog.cloudflare.com/clairic-extraction-model/): **System 1** handles bounded work quickly, and **System 2** does the reasoning that needs deliberation. This is an engineering analogy, not a claim that models think like people. The deterministic code in the figure above is not a model and belongs to neither.
+
+![System 1 and System 2 side by side: System 1 (Clef, Clairic) handles choices and field extraction and outputs typed fields or option probabilities; System 2 (a large language model) handles open-ended reasoning and outputs free-form text. In this project, deterministic code passes parts of the log and diff to System 1, then puts its fields and advice into the JSON evidence that System 2 uses to make the final call](docs/figures/diagram_system1_vs_system2.png)
+
+This is a division of labor by design, not a performance guarantee: in this experiment, adding the System 1 models brought no further saving (see [Key Findings](#key-findings), item 3).
+
+The split raises a question: **which steps really need an LLM, which need only a small model, and which need only code?**
 
 When I looked into this architecture, the performance figures I found for the whole pipeline were all published by Cloudflare itself, and most technical comparisons stayed at the level of principle. So I picked CI triage and compared three approaches on the same set of cases: the agent investigating by itself, adding only deterministic code, and adding Clef / Clairic on top.
 
