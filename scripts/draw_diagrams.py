@@ -1,4 +1,9 @@
-"""Draw the architecture and confidence-gate diagrams as PNG, in English and Traditional Chinese.
+"""Draw the README and report diagrams as PNG, in English and Traditional Chinese.
+
+  agent_vs_pipeline  step-by-step agent vs. evidence prepared by code (schematic, no measurements)
+  task_routing       which technology suits which kind of task
+  architecture       how the skill splits the work
+  confidence_gate    evidence extraction with a confidence gate
 
 Usage: .venv/bin/python scripts/draw_diagrams.py   (writes docs/figures/diagram_*.png)
 The zh-TW versions need a CJK font (Noto Sans CJK TC); without one they are skipped.
@@ -14,7 +19,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.font_manager as fm  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.patches import FancyBboxPatch, Patch, Polygon  # noqa: E402
+from matplotlib.patches import FancyBboxPatch, Patch, Polygon, Rectangle  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "figures"
 TEXT, TEXT2 = "#191919", "#666666"
@@ -56,6 +61,32 @@ LABELS = {
         "json": "JSON evidence\n→ Claude Code",
         "yes": "yes", "no": "no",
         "title_gate": "Evidence extraction with a confidence gate",
+        "title_loop": "Typical agent: every step is a model turn, and the context keeps growing",
+        "turns": ["Large model\nlist the checks", "Large model\ndownload the log",
+                  "Large model\nread the diff", "Large model\nreason and answer"],
+        "ctx_blocks": ["request", "checks", "raw log", "diff"],
+        "ctx_label": "Context re-read on each turn",
+        "title_pipe": "This project: code prepares the evidence, then the large model reasons",
+        "prep": "Deterministic code\nfetch and parse logs",
+        "prep_s1": "Clef / Clairic\n(optional)",
+        "prep_json": "Compact JSON\nevidence",
+        "reason": "Large model\nreason on evidence",
+        "triage": "Triage answer",
+        "ctx_small": ["request", "JSON evidence", "log excerpt,\nif needed"],
+        "ctx_label2": "Smaller starting\ncontext; may still\ntake several turns",
+        "schematic": "Schematic only: the number of steps and the block sizes are not measurements.",
+        "title_route": "Choose the technology by the nature of the task",
+        "route_head": ["Nature of the task", "Suitable technology", "In CI triage"],
+        "route": [
+            ("Fixed format, rule,\nor workflow", "Deterministic code\nregex · scripts",
+             "PR number, log download,\nknown error formats"),
+            ("Pick from a\nknown set of options", "Clef\nsmall decision model",
+             "suggest a failure category,\nrerun or fix"),
+            ("Read typed fields\nfrom varied text", "Clairic\nsmall extraction model",
+             "error fields when\nno regex matches"),
+            ("Open-ended,\nmulti-step reasoning", "Large LLM\ngenerative model",
+             "root cause, and how it\nrelates to the PR's changes"),
+        ],
     },
     "zh": {
         "question": "「PR #42 的 CI\n為什麼失敗？」",
@@ -86,6 +117,27 @@ LABELS = {
         "json": "JSON 證據\n→ Claude Code",
         "yes": "是", "no": "否",
         "title_gate": "證據擷取與信心門檻",
+        "title_loop": "傳統 Agent：每一步都是一輪模型呼叫，Context 逐輪變長",
+        "turns": ["大型模型\n列出 checks", "大型模型\n下載 Log", "大型模型\n讀取 diff", "大型模型\n推理並作答"],
+        "ctx_blocks": ["請求", "checks", "原始 Log", "diff"],
+        "ctx_label": "每輪重讀的 Context",
+        "title_pipe": "本專案：先由程式整理證據，再由大型模型推理",
+        "prep": "確定性程式\n抓取並解析 Log",
+        "prep_s1": "Clef / Clairic\n（可選）",
+        "prep_json": "精簡 JSON\n證據",
+        "reason": "大型模型\n根據證據推理",
+        "triage": "分析結果",
+        "ctx_small": ["請求", "JSON 證據", "必要時補讀\nLog 片段"],
+        "ctx_label2": "起始 Context 較小，\n仍可能需要多輪",
+        "schematic": "示意圖：步驟數與區塊大小都不是量測結果。",
+        "title_route": "依任務性質選擇技術",
+        "route_head": ["任務性質", "適合的技術", "在 CI 失敗分析中"],
+        "route": [
+            ("格式、規則\n或流程固定", "確定性程式\nRegex、腳本", "PR 編號、下載 Log、\n已知的錯誤格式"),
+            ("從已知選項中\n選擇", "Clef\n小型決策模型", "建議失敗類別、\n重跑或修正"),
+            ("從多變的文字中\n擷取型別欄位", "Clairic\n小型擷取模型", "Regex 未命中時的\n錯誤欄位"),
+            ("開放式、\n多步推理", "大型 LLM\n生成式模型", "根因，以及和\nPR 變更的關係"),
+        ],
     },
 }
 
@@ -202,6 +254,66 @@ def gate(t: dict, path: Path) -> None:
     plt.close(fig)
 
 
+def _context_stack(ax, x, y, w, blocks, dashed_last=False):
+    """Stack (label, height) blocks upwards from y: the context the model reads on one turn."""
+    for i, (label, h) in enumerate(blocks):
+        ls = (0, (4, 3)) if dashed_last and i == len(blocks) - 1 else "-"
+        ax.add_patch(Rectangle((x, y), w, h, fc=STYLE["plain"][0], ec=STYLE["plain"][1], lw=1.1, ls=ls, zorder=2))
+        ax.text(x + w / 2, y + h / 2, label, ha="center", va="center", fontsize=9.5, color=TEXT, zorder=3,
+                linespacing=1.15)
+        y += h
+
+
+def agent_vs_pipeline(t: dict, path: Path) -> None:
+    fig, ax = _canvas(9.6, 7.0, (0, 9.6), (-0.3, 6.7))
+    xs, w = [0.1, 2.5, 4.9, 7.3], 2.0
+
+    ax.text(0.1, 6.5, t["title_loop"], fontsize=11.5, color=TEXT, weight="bold", va="center")
+    turns = [_box(ax, x, 5.4, w, 0.75, label, "llm", size=10.5) for x, label in zip(xs, t["turns"])]
+    for a, b in zip(turns, turns[1:]):
+        _route(ax, [a["r"], b["l"]])
+    blocks = list(zip(t["ctx_blocks"], [0.28, 0.28, 0.65, 0.28]))
+    for i, x in enumerate(xs):
+        _context_stack(ax, x, 3.7, w, blocks[:i + 1])
+    ax.text(0.1, 3.47, t["ctx_label"], fontsize=10, color=TEXT2, va="center")
+
+    ax.plot([0.1, 9.3], [3.2, 3.2], color="#d9d9d9", lw=1.1)
+    ax.text(0.1, 2.85, t["title_pipe"], fontsize=11.5, color=TEXT, weight="bold", va="center")
+    prep = _box(ax, xs[0], 1.75, w, 0.75, t["prep"], "code", size=10.5)
+    s1 = _box(ax, xs[0], 0.5, w, 0.75, t["prep_s1"], "s1", size=10.5)
+    evidence = _box(ax, xs[1], 1.75, w, 0.75, t["prep_json"], "code", size=10.5, bold=True)
+    reason = _box(ax, xs[2], 1.75, w, 0.75, t["reason"], "llm", size=10.5)
+    answer = _box(ax, xs[3], 1.75, w, 0.75, t["triage"], "plain", size=10.5)
+    for a, b in [(prep, evidence), (evidence, reason), (reason, answer)]:
+        _route(ax, [a["r"], b["l"]])
+    _route(ax, [s1["r"], (evidence["b"][0], s1["r"][1]), evidence["b"]], dashed=True)
+    _context_stack(ax, xs[2], 0.5, w, list(zip(t["ctx_small"], [0.28, 0.28, 0.45])), dashed_last=True)
+    ax.text(xs[3], 1.0, t["ctx_label2"], fontsize=10, color=TEXT2, va="center", linespacing=1.35)
+
+    ax.text(0.1, 0.1, t["schematic"], fontsize=9.5, color=TEXT2, va="center")
+    handles = [Patch(fc=STYLE[k][0], ec=STYLE[k][1], label=lab) for k, lab in zip(["llm", "code", "s1"], t["legend"])]
+    ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.04), ncol=3, frameon=False, fontsize=10)
+    fig.savefig(path, dpi=200, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def task_routing(t: dict, path: Path) -> None:
+    fig, ax = _canvas(9.6, 5.2, (0, 9.6), (0, 5.2))
+    xs, w, h = [0.1, 3.5, 6.75], 2.65, 0.8
+    ax.text(0.1, 5.0, t["title_route"], fontsize=11.5, color=TEXT, weight="bold", va="center")
+    for x, head in zip(xs, t["route_head"]):
+        ax.text(x + w / 2, 4.5, head, fontsize=10.5, color=TEXT2, weight="bold", ha="center", va="center")
+    for i, (style, (task, tech, example)) in enumerate(zip(["code", "s1", "s1", "llm"], t["route"])):
+        y = 3.4 - i * 1.08
+        left = _box(ax, xs[0], y, w, h, task, "plain", size=10.5)
+        mid = _box(ax, xs[1], y, w, h, tech, style, size=10.5, bold=True)
+        ax.text(xs[2] + w / 2, y + h / 2, example, fontsize=10.5, color=TEXT, ha="center", va="center",
+                linespacing=1.35)
+        _route(ax, [left["r"], mid["l"]])
+    fig.savefig(path, dpi=200, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     has_cjk = any(f.name == CJK_FONT for f in fm.fontManager.ttflist)
@@ -210,6 +322,8 @@ def main() -> int:
             print(f"skipped zh-TW diagrams: font {CJK_FONT!r} not installed", file=sys.stderr)
             continue
         plt.rcParams["font.family"] = [CJK_FONT, "DejaVu Sans"] if lang == "zh" else ["DejaVu Sans"]
+        agent_vs_pipeline(LABELS[lang], OUT / f"diagram_agent_vs_pipeline{suffix}.png")
+        task_routing(LABELS[lang], OUT / f"diagram_task_routing{suffix}.png")
         architecture(LABELS[lang], OUT / f"diagram_architecture{suffix}.png")
         gate(LABELS[lang], OUT / f"diagram_confidence_gate{suffix}.png")
     print(sorted(p.name for p in OUT.glob("diagram_*.png")))

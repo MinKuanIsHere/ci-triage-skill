@@ -28,6 +28,19 @@ In this setting (one model, one benchmark session, 13 cases) the results support
 
 CI triage suits an agent: read the failing checks, find the error, relate it to the change, and decide whether to rerun or fix. It is also costly for one. Each tool call is another turn in which the whole context is processed again, and CI logs are long.
 
+These steps differ in nature. Some follow a fixed format or workflow, some pick from known options, some read fields out of varied text, and only part of the work needs open-ended reasoning. Figure A matches each kind of task to a suitable technology.
+
+![Figure A: fixed formats and workflows go to deterministic code, choices among known options to Clef, typed-field extraction to Clairic, and open-ended reasoning to a large LLM; the right column gives an example of each in CI triage](figures/diagram_task_routing.png)
+
+**Table A. Four technologies compared in principle.** This is a conceptual summary, **not a result measured in this experiment**.
+
+| Technology | Suits | Main limits |
+|---|---|---|
+| Regex / fixed code | Work with a fixed format, rule, or workflow; the same input gives the same result, with no model call | No understanding of meaning; an unexpected format needs a new rule |
+| Clef (decision model) | Choosing among options listed in the request, with a probability for each | Cannot answer outside the listed options; [probabilities are estimates](https://developers.cloudflare.com/workers-ai/concepts/decision-models/), and a confident answer can still be wrong |
+| Clairic (extraction model) | [Extracting typed fields](https://blog.cloudflare.com/clairic-extraction-model/) from unstructured input, with a confidence score | A valid type does not mean a correct value; [acceptance thresholds must be evaluated per application](https://huggingface.co/Cloudflare/clairic-flash) |
+| Large LLM | [Open-ended reasoning and writing](https://blog.cloudflare.com/clairic-extraction-model/), such as "why did it happen, and how should we approach it?" | Generates token by token, so it is usually slower and costs more; free-form output must be parsed and checked |
+
 Cloudflare's Clef / Clairic work splits an agent task into stages and gives each stage to the cheapest component that can do it. The table below shows how this proof of concept maps those stages.
 
 | Cloudflare stage | This project |
@@ -264,4 +277,7 @@ Its data is not included in this repository. It is mentioned only as a rough ind
 ## References
 
 - Cloudflare, *Introducing Clef: open-source decision models* — https://blog.cloudflare.com/clef-decision-models/
+- Cloudflare, *Introducing Clairic, a new System One class of extraction models* — https://blog.cloudflare.com/clairic-extraction-model/
+- Cloudflare Workers AI documentation, *Decision models* — https://developers.cloudflare.com/workers-ai/concepts/decision-models/
+- Michelle Chen (Cloudflare), *cloudflare is a neolab*, AI Engineer CODE 2026 (the stages of the CI-triage demo) — https://ai.engineer/code/2026/talks/michelle-chen
 - Clef-Flash and Clairic-Flash model cards on Hugging Face (`Cloudflare/clef-flash`, `Cloudflare/clairic-flash`).

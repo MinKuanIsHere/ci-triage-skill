@@ -30,6 +30,19 @@ GitHub Actions 失敗時，Coding Agent 通常會一步步調查；每一步都�
 
 CI 失敗分析很適合交給 Agent：讀取失敗的 checks、找出錯誤、對照程式變更，再決定重跑還是修正。但它對 Agent 來說也很昂貴：每次工具呼叫都多一輪，整個 Context 都要重新處理，而 CI 的 Log 又很長。
 
+這些工作的性質並不相同。有些遵循固定格式或流程，有些是從已知選項中選擇，有些是從多變的文字中擷取欄位，只有一部分需要開放式推理。圖 A 依任務性質對應適合的技術：
+
+![圖 A：固定格式與流程交給確定性程式，已知選項的選擇交給 Clef，型別欄位的擷取交給 Clairic，開放式推理交給大型 LLM；右欄是各自在 CI 失敗分析中的例子](figures/diagram_task_routing.zh-TW.png)
+
+**表 A：四種技術的原理比較。** 這是原理層面的整理，**不是本實驗量測的結果**。
+
+| 技術 | 適合什麼 | 主要限制 |
+|---|---|---|
+| Regex／固定程式 | 格式、規則或流程固定的工作；相同輸入得到相同結果，不需要呼叫模型 | 不理解語意；遇到沒預期的格式就要新增規則 |
+| Clef（決策模型） | 從請求中列出的選項選擇，並附上每個選項的機率 | 不能回答選項以外的答案；[機率只是估計](https://developers.cloudflare.com/workers-ai/concepts/decision-models/)，有把握時仍可能錯 |
+| Clairic（擷取模型） | 從非結構化輸入中[擷取型別欄位](https://blog.cloudflare.com/clairic-extraction-model/)，並附上信心分數 | 型別正確不代表值正確；[採用門檻要依應用自行評估](https://huggingface.co/Cloudflare/clairic-flash) |
+| 大型 LLM | [開放式的推理與寫作](https://blog.cloudflare.com/clairic-extraction-model/)，例如「為什麼發生、怎麼處理」 | 逐 token 生成，通常較慢也較貴；自由文字的輸出還需要解析與檢查 |
+
 Cloudflare 的 Clef / Clairic 把 Agent 任務拆成幾個階段，每個階段交給能勝任的最便宜元件。下表是本概念驗證的對應方式：
 
 | Cloudflare 的階段 | 本專案 |
@@ -278,4 +291,7 @@ Skill-S1 與 Skill-Regex 在成本上沒有差異：
 ## 參考資料
 
 - Cloudflare，*Introducing Clef: open-source decision models* — https://blog.cloudflare.com/clef-decision-models/
+- Cloudflare，*Introducing Clairic, a new System One class of extraction models* — https://blog.cloudflare.com/clairic-extraction-model/
+- Cloudflare Workers AI 文件，*Decision models* — https://developers.cloudflare.com/workers-ai/concepts/decision-models/
+- Michelle Chen（Cloudflare），*cloudflare is a neolab*，AI Engineer CODE 2026（CI 失敗分析示範的各階段） — https://ai.engineer/code/2026/talks/michelle-chen
 - Hugging Face 上的 Clef-Flash 與 Clairic-Flash 模型卡（`Cloudflare/clef-flash`、`Cloudflare/clairic-flash`）。

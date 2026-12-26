@@ -5,13 +5,21 @@
 > **A proof of concept of Cloudflare's System 1 / System 2 split, applied to CI-failure triage and measured.**
 > Think fast when possible, reason deeply when necessary.
 
-When a GitHub Actions run fails, a coding agent such as Claude Code investigates step by step. It lists the checks, downloads logs, and reads the diff, and every step is another LLM turn that re-reads a growing context. Cloudflare's [Clef / Clairic work](https://blog.cloudflare.com/clef-decision-models/) proposes a split. Deterministic code and cheap specialized models (**System 1**) handle the bounded work first. The large model (**System 2**) only reasons on the result.
-
-This repository turns that idea into an agent skill for CI triage. It then measures the two halves separately against the same agent without the skill.
+This repository is an agent skill that explains why a GitHub Actions run failed. Deterministic code and two cheap specialized models, [Clef](https://blog.cloudflare.com/clef-decision-models/) and [Clairic](https://blog.cloudflare.com/clairic-extraction-model/) (**System 1**), handle the bounded work first. The large model (**System 2**) then reasons on the result. We measure the skill with deterministic code alone, and again with the small models added, each against the same agent without the skill.
 
 > **Scope.** The results come from one benchmark session: 13 cases, 117 runs, with Claude Haiku 5.5 in Claude Code. They show what happened in this setting. They are not a general claim about other models, agents, or CI systems (see [Limitations](#limitations)).
 
 📄 **Full technical report:** [docs/report.md](docs/report.md) covers the method, results, discussion, and limitations.
+
+## Motivation
+
+CI triage mixes several kinds of work: finding the PR number, fetching logs, extracting error fields, deciding whether to rerun or fix, and reasoning about the root cause. A typical agent hands all of it to a large LLM. Every step is another model round trip, and the context grows along the way. Yet most of these steps are choices, extraction, or a fixed workflow, and don't necessarily need generated text.
+
+![Schematic: a typical agent calls the large model at every step and its context keeps growing; in this project, code first prepares compact JSON evidence and the large model then reasons on it, possibly over several turns](docs/figures/diagram_agent_vs_pipeline.png)
+
+Cloudflare [argues for dividing the work by the nature of each task](https://ai.engineer/code/2026/talks/michelle-chen). That raises a question: **which steps really need an LLM, which need only a small model, and which need only code?**
+
+When I looked into this architecture, the performance figures I found for the whole pipeline were all published by Cloudflare itself, and most technical comparisons stayed at the level of principle. So I picked CI triage and compared three approaches on the same set of cases: the agent investigating by itself, adding only deterministic code, and adding Clef / Clairic on top.
 
 ## How It Works
 
@@ -121,7 +129,7 @@ for phase in main code-cases timeout flaky; do scripts/make_sandbox.sh $phase; d
 .venv/bin/python benchmark/run.py --reps 3 --out results/mine/raw    # ~1 h, ~$0.70 of Claude usage
 .venv/bin/python benchmark/score.py --raw results/mine/raw --out results/mine
 .venv/bin/python benchmark/figures.py                                # redraws the result charts from results/
-.venv/bin/python scripts/draw_diagrams.py                            # redraws the architecture diagrams
+.venv/bin/python scripts/draw_diagrams.py                            # redraws the schematic, architecture, and flow diagrams
 ```
 
 ## Repository Layout
@@ -139,6 +147,8 @@ tests/                  pytest suite (80 tests)
 ## References
 
 - Cloudflare, *Introducing Clef: open-source decision models*: https://blog.cloudflare.com/clef-decision-models/
+- Cloudflare, *Introducing Clairic, a new System One class of extraction models*: https://blog.cloudflare.com/clairic-extraction-model/
+- Michelle Chen (Cloudflare), *cloudflare is a neolab*, AI Engineer CODE 2026 (includes the CI-triage demo): https://ai.engineer/code/2026/talks/michelle-chen
 - [Clef-Flash](https://huggingface.co/Cloudflare/clef-flash) and [Clairic-Flash](https://huggingface.co/Cloudflare/clairic-flash) on Hugging Face (Apache-2.0)
 
 ## License

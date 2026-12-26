@@ -5,13 +5,21 @@
 > **把 Cloudflare 的 System 1 / System 2 分工套用在 CI 失敗分析上，並實際量測的概念驗證。**
 > 能快想時快想，必要時才深思。
 
-GitHub Actions 失敗時，Claude Code 這類 Coding Agent 會一步步調查：列出 checks、下載 Log、讀 diff。每一步都是新的一輪 LLM 呼叫，每一輪都要重讀越來越長的 Context。Cloudflare 的 [Clef / Clairic](https://blog.cloudflare.com/clef-decision-models/) 提出一種分工：先由確定性程式與便宜的專用模型（**System 1**）處理有界的工作，大型模型（**System 2**）只根據處理後的結果推理。
-
-本 repo 把這個概念做成 CI 失敗分析的 Agent Skill，再把它的兩個部分分開量測，各自和不使用 Skill 的同一個 Agent 比較。
+本 repo 是一個分析 GitHub Actions 失敗原因的 Agent Skill。它先由確定性程式與便宜的專用模型 [Clef](https://blog.cloudflare.com/clef-decision-models/) / [Clairic](https://blog.cloudflare.com/clairic-extraction-model/)（**System 1**）處理有界的工作，大型模型（**System 2**）再根據處理後的結果推理。我們分別量測「只用確定性程式」與「再加上小模型」的 Skill，各自和不使用 Skill 的同一個 Agent 比較。
 
 > **適用範圍：** 結果來自一次 Benchmark（13 個案例、117 次執行，Claude Code 搭配 Claude Haiku 5.5），只說明在這個設定下觀察到什麼，不能推論到其他模型、Agent 或 CI 系統（見[限制](#限制)）。
 
 📄 **完整技術報告：**[docs/report.zh-TW.md](docs/report.zh-TW.md)，包含方法、結果、討論與限制。
+
+## 動機
+
+CI 失敗分析包含幾種性質不同的工作：找出 PR 編號、抓 Log、擷取錯誤欄位、判斷重跑或修正，以及推理根因。傳統 Agent 把這些全部交給大型 LLM，每一步都是一次模型往返，Context 也隨之累積。但其中多數工作是選擇、擷取或固定流程，不一定需要生成文字。
+
+![示意圖：傳統 Agent 每一步都呼叫大型模型，Context 逐輪變長；本專案先由程式整理成精簡 JSON 證據，再由大型模型推理，仍可能需要多輪](docs/figures/diagram_agent_vs_pipeline.zh-TW.png)
+
+Cloudflare [主張依任務性質分工](https://ai.engineer/code/2026/talks/michelle-chen)。這引出一個問題：**哪些工作真的需要 LLM，哪些只需要小模型，哪些其實只需要程式？**
+
+我研究這個架構時，看到的整套流程效能數據都由 Cloudflare 自行公布，技術比較也多停留在原理層面。因此我選了 CI 失敗分析，在同一組案例上比較三種做法：Agent 自行調查、只加上確定性程式，以及再加上 Clef / Clairic。
 
 ## 運作方式
 
@@ -121,7 +129,7 @@ for phase in main code-cases timeout flaky; do scripts/make_sandbox.sh $phase; d
 .venv/bin/python benchmark/run.py --reps 3 --out results/mine/raw    # 約 1 小時、Claude 花費約 $0.70
 .venv/bin/python benchmark/score.py --raw results/mine/raw --out results/mine
 .venv/bin/python benchmark/figures.py                                # 依 results/ 重畫結果圖表
-.venv/bin/python scripts/draw_diagrams.py                            # 重畫架構圖與流程圖
+.venv/bin/python scripts/draw_diagrams.py                            # 重畫示意圖、架構圖與流程圖
 ```
 
 ## Repository 結構
@@ -139,6 +147,8 @@ tests/                  pytest 測試（80 個）
 ## 參考資料
 
 - Cloudflare，*Introducing Clef: open-source decision models*：https://blog.cloudflare.com/clef-decision-models/
+- Cloudflare，*Introducing Clairic, a new System One class of extraction models*：https://blog.cloudflare.com/clairic-extraction-model/
+- Michelle Chen（Cloudflare），*cloudflare is a neolab*，AI Engineer CODE 2026（CI 失敗分析示範）：https://ai.engineer/code/2026/talks/michelle-chen
 - Hugging Face 上的 [Clef-Flash](https://huggingface.co/Cloudflare/clef-flash) 與 [Clairic-Flash](https://huggingface.co/Cloudflare/clairic-flash)（Apache-2.0）
 
 ## 授權
